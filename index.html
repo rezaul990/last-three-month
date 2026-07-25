@@ -1,0 +1,1781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tangail Area Collection Reporting System</title>
+    <!-- Load SheetJS for Excel Processing -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --peach: #f4b084;
+            --yellow: #ffd966;
+            --dark-blue: #203764;
+            --green: #70ad47;
+            --gray: #d9d9d9;
+            --border: #000000;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --success: #10b981;
+            --success-hover: #059669;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 0;
+            margin: 0;
+            color: #333;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Header Styles */
+        .app-header {
+            background: linear-gradient(135deg, #1f2937 0%, #111827 100%);
+            color: white;
+            padding: 20px 40px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .header-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .app-title {
+            font-size: 1.75rem;
+            font-weight: 700;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .app-title .icon {
+            font-size: 2rem;
+        }
+
+        .header-credit {
+            font-size: 0.95rem;
+            color: #d1d5db;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .header-credit .heart {
+            color: #ef4444;
+            animation: heartbeat 1.5s ease-in-out infinite;
+        }
+
+        @keyframes heartbeat {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .header-credit .author {
+            font-weight: 600;
+            color: #fbbf24;
+        }
+
+        /* Main Content Wrapper */
+        .main-wrapper {
+            flex: 1;
+            padding: 30px 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            padding: 40px;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        /* Footer Styles */
+        .app-footer {
+            background: linear-gradient(135deg, #1f2937 0%, #111827 100%);
+            color: white;
+            padding: 30px 40px;
+            margin-top: auto;
+        }
+
+        .footer-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            text-align: center;
+        }
+
+        .footer-credit {
+            font-size: 1.1rem;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .footer-credit .heart {
+            color: #ef4444;
+            animation: heartbeat 1.5s ease-in-out infinite;
+        }
+
+        .footer-credit .author {
+            font-weight: 700;
+            color: #fbbf24;
+            font-size: 1.15rem;
+        }
+
+        .footer-info {
+            font-size: 0.9rem;
+            color: #9ca3af;
+            margin-top: 8px;
+        }
+
+        .footer-links {
+            margin-top: 15px;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .footer-links a {
+            color: #60a5fa;
+            text-decoration: none;
+            transition: color 0.3s ease;
+        }
+
+        .footer-links a:hover {
+            color: #93c5fd;
+        }
+
+        h2 {
+            text-align: center;
+            color: #1f2937;
+            font-size: 2rem;
+            margin-bottom: 30px;
+            margin-top: 0;
+            font-weight: 700;
+        }
+
+        .upload-section {
+            text-align: center;
+            padding: 60px 40px;
+            border: 3px dashed #cbd5e1;
+            border-radius: 16px;
+            margin-bottom: 30px;
+            background: linear-gradient(135deg, #f8fafc 0%, #e0e7ff 100%);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .upload-section:hover {
+            border-color: var(--primary);
+            background: linear-gradient(135deg, #e0e7ff 0%, #ddd6fe 100%);
+            transform: translateY(-2px);
+        }
+
+        .upload-section.drag-over {
+            border-color: var(--success);
+            background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+            transform: scale(1.02);
+        }
+
+        .upload-section h3 {
+            color: #374151;
+            font-size: 1.5rem;
+            margin-bottom: 15px;
+        }
+
+        .upload-icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            color: var(--primary);
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .file-label {
+            display: inline-block;
+            background: var(--primary);
+            color: white;
+            padding: 14px 32px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            margin-top: 15px;
+        }
+
+        .file-label:hover {
+            background: var(--primary-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+        }
+
+        .upload-section p {
+            font-size: 0.95rem;
+            color: #6b7280;
+            margin-top: 15px;
+        }
+
+        .btn {
+            background-color: var(--success);
+            color: white;
+            padding: 14px 28px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn:hover { 
+            background-color: var(--success-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 25px;
+        }
+
+        .btn-download, .btn-download-detail {
+            display: none;
+        }
+
+        .btn-download::before {
+            content: "⬇";
+            font-size: 1.2rem;
+        }
+
+        .btn-download-detail {
+            background-color: #f59e0b;
+        }
+
+        .btn-download-detail:hover {
+            background-color: #d97706;
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.4);
+        }
+
+        .btn-download-detail::before {
+            content: "📋";
+            font-size: 1.2rem;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f4f6;
+            border-top: 4px solid var(--primary);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Report Styling */
+        #reportContainer {
+            overflow-x: auto;
+            margin-top: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            background: white;
+        }
+
+        th, td {
+            border: 1px solid #e5e7eb;
+            padding: 10px 8px;
+            text-align: center;
+            transition: background-color 0.2s ease;
+        }
+
+        tbody tr:hover td {
+            background-color: #f9fafb;
+        }
+
+        .title-header {
+            background: linear-gradient(135deg, var(--peach) 0%, #f8b195 100%);
+            font-weight: bold;
+            font-size: 18px;
+            padding: 16px;
+            color: #1f2937;
+        }
+
+        .area-header {
+            background: linear-gradient(135deg, var(--yellow) 0%, #ffe066 100%);
+            text-align: left;
+            font-weight: bold;
+            padding: 12px 16px;
+            font-size: 15px;
+        }
+
+        .month-header {
+            background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .sub-header {
+            font-weight: bold;
+            background-color: #f9fafb;
+            font-size: 12px;
+        }
+
+        .plaza-cell, .sl-cell {
+            background-color: #fef3c7;
+            text-align: left;
+            font-weight: 500;
+        }
+
+        .no-coll-cell {
+            background: linear-gradient(135deg, var(--dark-blue) 0%, #1e3a5f 100%);
+            color: white;
+            font-weight: bold;
+        }
+
+        .zero-coll-cell {
+            background: linear-gradient(135deg, var(--green) 0%, #5a9a3a 100%);
+            color: white;
+            font-weight: bold;
+        }
+
+        .total-row {
+            background: linear-gradient(135deg, var(--gray) 0%, #c4c4c4 100%);
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .total-row td {
+            padding: 12px 8px;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .app-header, .app-footer {
+                padding: 15px 20px;
+            }
+
+            .header-content {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .app-title {
+                font-size: 1.4rem;
+            }
+
+            .header-credit {
+                font-size: 0.85rem;
+            }
+
+            .main-wrapper {
+                padding: 20px 10px;
+            }
+
+            .container {
+                padding: 20px;
+            }
+
+            h2 {
+                font-size: 1.5rem;
+            }
+
+            .upload-section {
+                padding: 40px 20px;
+            }
+
+            table {
+                font-size: 13px;
+            }
+
+            th, td {
+                padding: 8px 6px;
+            }
+
+            .title-header {
+                font-size: 18px;
+            }
+
+            .area-header {
+                font-size: 15px;
+            }
+
+            table td:not(.plaza-cell):not(.sl-cell) {
+                font-size: 14px;
+            }
+
+            table .total-row td {
+                font-size: 15px;
+            }
+
+            .footer-credit {
+                font-size: 0.95rem;
+            }
+
+            .footer-credit .author {
+                font-size: 1rem;
+            }
+        }
+
+        /* Print optimization for screenshots */
+        @media print {
+            body {
+                background: white;
+            }
+
+            .app-header, .app-footer, .upload-section, .button-group, .loading, .success-message {
+                display: none !important;
+            }
+
+            .container {
+                box-shadow: none;
+            }
+
+            table {
+                font-size: 16px;
+            }
+
+            th, td {
+                border: 2px solid #000;
+            }
+        }
+
+        /* Success Message */
+        .success-message {
+            display: none;
+            background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+            color: #065f46;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            text-align: center;
+            font-weight: 600;
+            border: 2px solid #10b981;
+        }
+
+        .success-message.active {
+            display: block;
+            animation: slideDown 0.3s ease;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* 2025 Report Section */
+        .section-divider {
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #cbd5e1, transparent);
+            margin: 50px 0 30px 0;
+        }
+
+        .section-title {
+            color: #1f2937;
+            font-size: 1.75rem;
+            font-weight: 700;
+            margin-bottom: 25px;
+            text-align: center;
+        }
+
+        #report2025Section {
+            margin-top: 40px;
+        }
+
+        #report2025Container {
+            overflow-x: auto;
+            margin-top: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        #report2026Container {
+            overflow-x: auto;
+            margin-top: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        #report2026Section {
+            margin-top: 40px;
+        }
+
+        #reportCombinedSection {
+            margin-top: 40px;
+        }
+
+        #reportCombinedContainer {
+            overflow-x: auto;
+            margin-top: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        /* New Screenshot-Style Combined Report */
+        #reportCombinedV2Section {
+            margin-top: 40px;
+        }
+
+        #reportCombinedV2Container {
+            overflow-x: auto;
+            margin-top: 30px;
+            border-radius: 0;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .combined-v2-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+            background: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .combined-v2-table th,
+        .combined-v2-table td {
+            border: 2px solid #1a1a2e;
+            padding: 10px 12px;
+            text-align: center;
+            transition: none;
+        }
+
+        .combined-v2-table .cv2-title {
+            background: #ffffff;
+            color: #000;
+            font-size: 28px;
+            font-weight: 900;
+            padding: 18px;
+            text-align: center;
+            border: 3px solid #1a1a2e;
+            letter-spacing: 1px;
+        }
+
+        .combined-v2-table .cv2-area {
+            background: #ffffff;
+            color: #000;
+            font-size: 16px;
+            font-weight: 700;
+            padding: 10px;
+            text-align: center;
+            border: 2px solid #1a1a2e;
+        }
+
+        .combined-v2-table .cv2-group-header {
+            background: #003366;
+            color: #ffd700;
+            font-weight: 800;
+            font-size: 15px;
+            padding: 10px 8px;
+            border: 2px solid #1a1a2e;
+        }
+
+        .combined-v2-table .cv2-group-2025 {
+            background: #003366;
+            color: #ffd700;
+        }
+
+        .combined-v2-table .cv2-group-2026 {
+            background: #8b0000;
+            color: #ffffff;
+        }
+
+        .combined-v2-table .cv2-group-total {
+            background: #8b0000;
+            color: #ffffff;
+        }
+
+        .combined-v2-table .cv2-sub-header {
+            background: #003366;
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 13px;
+            padding: 8px 6px;
+            border: 2px solid #1a1a2e;
+        }
+
+        .combined-v2-table .cv2-sub-header-red {
+            background: #8b0000;
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 13px;
+            padding: 8px 6px;
+            border: 2px solid #1a1a2e;
+        }
+
+        .combined-v2-table .cv2-sl {
+            background: #f0f0f0;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .combined-v2-table .cv2-plaza {
+            background: #f0f0f0;
+            text-align: left;
+            font-weight: 600;
+            color: #333;
+            white-space: nowrap;
+        }
+
+        .combined-v2-table .cv2-data {
+            background: #ffffff;
+            color: #333;
+            font-weight: 500;
+        }
+
+        .combined-v2-table .cv2-nocoll {
+            background: #003366;
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 15px;
+        }
+
+        .combined-v2-table .cv2-nocoll-red {
+            background: #cc0000;
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 15px;
+        }
+
+        .combined-v2-table .cv2-nocoll-zero {
+            background: #228B22;
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 15px;
+        }
+
+        .combined-v2-table .cv2-total-row td {
+            background: #e8e8e8;
+            font-weight: 800;
+            font-size: 15px;
+            color: #000;
+            padding: 12px 8px;
+            border: 2px solid #1a1a2e;
+        }
+
+        .combined-v2-table .cv2-total-label {
+            background: #e8e8e8 !important;
+            text-align: right !important;
+            font-weight: 800;
+            font-size: 16px;
+            color: #cc0000;
+        }
+
+        .combined-v2-table .cv2-total-nocoll {
+            background: #cc0000 !important;
+            color: #ffffff !important;
+            font-weight: 900;
+            font-size: 16px;
+        }
+
+        .combined-v2-table .cv2-pct {
+            background: #ffffff;
+            color: #333;
+            font-weight: 700;
+            font-size: 14px;
+        }
+
+        .combined-v2-table .cv2-total-pct {
+            background: #e8e8e8 !important;
+            color: #000;
+            font-weight: 900;
+            font-size: 16px;
+        }
+
+        .combined-v2-table tbody tr:hover td {
+            background-color: inherit;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="app-header">
+    <div class="header-content">
+        <h1 class="app-title">
+            <span class="icon">📊</span>
+            Last 3 Month No Coll Status
+        </h1>
+        <div class="header-credit">
+            Developed with <span class="heart">❤</span> by <span class="author">Md Rezaul Karim (BLcian)</span>
+        </div>
+    </div>
+</header>
+
+<!-- Main Content -->
+<div class="main-wrapper">
+<div class="container">
+    <h2>📊 Last 3 Month No Coll Status</h2>
+    
+    <div class="upload-section" id="uploadSection">
+        <div class="upload-icon">📁</div>
+        <h3>Upload HireTargetAccounts File</h3>
+        <input type="file" id="fileInput" accept=".xls,.xlsx" />
+        <label for="fileInput" class="file-label">Choose File</label>
+        <p>Drag and drop your Excel file here or click to browse<br>Supported formats: .xls, .xlsx</p>
+    </div>
+
+    <div class="loading" id="loadingIndicator">
+        <div class="spinner"></div>
+        <p>Processing your file...</p>
+    </div>
+
+    <div class="success-message" id="successMessage">
+        ✓ Report generated successfully!
+    </div>
+
+    <div class="button-group">
+        <button id="downloadBtn" class="btn btn-download">Download Summary Report</button>
+        <button id="downloadDetailBtn" class="btn btn-download-detail">Download No Collection Details</button>
+    </div>
+
+    <div id="reportContainer">
+        <!-- Report will be injected here -->
+    </div>
+
+    <!-- 2026 Full Year Report Section -->
+    <div id="report2026Section" style="display: none;">
+        <div class="section-divider"></div>
+        <h3 class="section-title">📆 2026 Full Year No Coll Report (Month Wise)</h3>
+        <div class="button-group">
+            <button id="download2026SummaryBtn" class="btn btn-download">Download 2026 Summary</button>
+            <button id="download2026DetailBtn" class="btn btn-download-detail">Download 2026 Details</button>
+        </div>
+        <div id="report2026Container">
+            <!-- 2026 Full Year Report will be injected here -->
+        </div>
+    </div>
+
+    <!-- 2025 Report Section -->
+    <div id="report2025Section" style="display: none;">
+        <div class="section-divider"></div>
+        
+        <h3 class="section-title">📅 2025 Full Year No Coll Report (Month Wise)</h3>
+        
+        <div class="button-group">
+            <button id="download2025Btn" class="btn btn-download">Download 2025 Summary</button>
+            <button id="download2025DetailBtn" class="btn btn-download-detail">Download 2025 Details</button>
+        </div>
+
+        <div id="report2025Container">
+            <!-- 2025 Report will be injected here -->
+        </div>
+    </div>
+
+    <!-- 2025 & 2026 Combined Report Section -->
+    <div id="reportCombinedSection" style="display: none;">
+        <div class="section-divider"></div>
+        <h3 class="section-title">📊 2025 vs 2026 Combined No Coll Report</h3>
+        <div class="button-group">
+            <button id="downloadCombinedBtn" class="btn btn-download">Download Combined Summary</button>
+            <button id="downloadCombinedDetailBtn" class="btn btn-download-detail">Download Combined No Coll Details</button>
+        </div>
+        <div id="reportCombinedContainer">
+            <!-- Combined Report will be injected here -->
+        </div>
+    </div>
+
+    <!-- NEW: Screenshot-Style 2025 vs 2026 Combined Report -->
+    <div id="reportCombinedV2Section" style="display: none;">
+        <div class="section-divider"></div>
+        <h3 class="section-title">📊 2025 vs 2026 Combined No Coll Status (Screenshot Style)</h3>
+        <div class="button-group">
+            <button id="downloadCombinedV2Btn" class="btn btn-download">Download Combined Report V2</button>
+        </div>
+        <div id="reportCombinedV2Container">
+            <!-- New Screenshot-Style Combined Report will be injected here -->
+        </div>
+    </div>
+</div>
+</div>
+
+<!-- Footer -->
+<footer class="app-footer">
+    <div class="footer-content">
+        <div class="footer-credit">
+            Developed with <span class="heart">❤</span> by <span class="author">Md Rezaul Karim (BLcian)</span>
+        </div>
+        <div class="footer-info">
+            Collection Reporting System | Tangail Area | © 2026
+        </div>
+        <div class="footer-links">
+            <a href="#" onclick="window.scrollTo({top: 0, behavior: 'smooth'}); return false;">Back to Top ↑</a>
+        </div>
+    </div>
+</footer>
+
+<script>
+    document.getElementById('fileInput').addEventListener('change', handleFile);
+    document.getElementById('downloadBtn').addEventListener('click', downloadExcel);
+    document.getElementById('downloadDetailBtn').addEventListener('click', downloadDetailedReport);
+    document.getElementById('download2025Btn').addEventListener('click', download2025Excel);
+    document.getElementById('download2025DetailBtn').addEventListener('click', download2025DetailedReport);
+    document.getElementById('download2026SummaryBtn').addEventListener('click', download2026Excel);
+    document.getElementById('download2026DetailBtn').addEventListener('click', download2026DetailedReport);
+    document.getElementById('downloadCombinedBtn').addEventListener('click', downloadCombinedExcel);
+    document.getElementById('downloadCombinedDetailBtn').addEventListener('click', downloadCombinedDetailedReport);
+    document.getElementById('downloadCombinedV2Btn').addEventListener('click', downloadCombinedV2Excel);
+
+    let processedData = null;
+    let noCollectionAccounts = [];
+    let processedData2025 = null;
+    let noCollectionAccounts2025 = [];
+    let processedData2026 = null;
+    let noCollectionAccounts2026 = [];
+    let noCollectionAccountsCombined = [];
+
+    // Drag and Drop functionality
+    const uploadSection = document.getElementById('uploadSection');
+    
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        uploadSection.addEventListener(eventName, preventDefaults, false);
+    });
+
+    function preventDefaults(e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+
+    ['dragenter', 'dragover'].forEach(eventName => {
+        uploadSection.addEventListener(eventName, () => {
+            uploadSection.classList.add('drag-over');
+        });
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+        uploadSection.addEventListener(eventName, () => {
+            uploadSection.classList.remove('drag-over');
+        });
+    });
+
+    uploadSection.addEventListener('drop', handleDrop);
+
+    function handleDrop(e) {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        if (files.length > 0) {
+            document.getElementById('fileInput').files = files;
+            handleFile({ target: { files: files } });
+        }
+    }
+
+    function handleFile(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        // Show loading indicator
+        document.getElementById('loadingIndicator').classList.add('active');
+        document.getElementById('successMessage').classList.remove('active');
+        document.getElementById('downloadBtn').style.display = 'none';
+
+        const reader = new FileReader();
+
+        reader.onload = function(evt) {
+            try {
+                const data = evt.target.result;
+                const workbook = XLSX.read(data, { type: 'binary', cellDates: true });
+                const sheetName = workbook.SheetNames.find(n => n.includes('HireTargetAccounts')) || workbook.SheetNames[0];
+                const sheet = workbook.Sheets[sheetName];
+                
+                // Convert to JSON
+                const rawData = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+                processReport(rawData);
+            } catch (error) {
+                alert('Error processing file: ' + error.message);
+                document.getElementById('loadingIndicator').classList.remove('active');
+            }
+        };
+
+        reader.readAsBinaryString(file);
+    }
+
+    function processReport(rows) {
+        // 1. Find Header Row
+        let headerRowIdx = rows.findIndex(row => row.includes('Account No.'));
+        if (headerRowIdx === -1) {
+            alert("Could not find 'Account No.' column. Please check the file format.");
+            return;
+        }
+
+        const headers = rows[headerRowIdx];
+        const dataRows = rows.slice(headerRowIdx + 1);
+
+        const accountCol = headers.findIndex(h => h && h.includes('Account No.'));
+        const areaCol = headers.findIndex(h => h && h.includes('Area'));
+        const plazaCol = headers.findIndex(h => h && h.includes('Plaza'));
+        const invDateCol = headers.findIndex(h => h && h.includes('Invoice Date'));
+        const achieveCol = headers.findIndex(h => h && h.includes('Achieve'));
+        const customerCol = headers.findIndex(h => h && (h.includes('Customer Name') || h.includes('Name')));
+
+        // Calculate last 3 months dynamically (excluding current month)
+        const currentDate = new Date();
+        const last3Months = [];
+        const monthNames = [];
+        
+        for (let i = 3; i >= 1; i--) {
+            const date = new Date(currentDate.getFullYear(), currentDate.getMonth() - i, 1);
+            const monthName = date.toLocaleString('en-US', { month: 'long' });
+            const year = date.getFullYear();
+            last3Months.push(`${monthName},${year}`);
+            monthNames.push({ full: monthName, short: monthName.substring(0, 3), year: year });
+        }
+
+        // 2. Filter Tangail Area
+        const tangailRows = dataRows.filter(row => row[areaCol] && String(row[areaCol]).includes('Tangail'));
+
+        const plazaMap = {};
+        noCollectionAccounts = []; // Reset the global array
+
+        // 3. Aggregate Data
+        tangailRows.forEach(row => {
+            const accountNo = row[accountCol];
+            const plaza = row[plazaCol];
+            const customerName = row[customerCol] || 'N/A';
+            const date = new Date(row[invDateCol]);
+            const monthStr = date.toLocaleString('en-US', { month: 'long', year: 'numeric' }).replace(' ', ',');
+            const achieve = parseFloat(row[achieveCol]) || 0;
+
+            if (!plazaMap[plaza]) {
+                plazaMap[plaza] = { 
+                    month0: { open:0, coll:0 }, 
+                    month1: { open:0, coll:0 }, 
+                    month2: { open:0, coll:0 } 
+                };
+            }
+
+            let mKey = null;
+            let monthName = null;
+            
+            if (monthStr === last3Months[0]) { mKey = 'month0'; monthName = monthNames[0].full; }
+            else if (monthStr === last3Months[1]) { mKey = 'month1'; monthName = monthNames[1].full; }
+            else if (monthStr === last3Months[2]) { mKey = 'month2'; monthName = monthNames[2].full; }
+
+            if (mKey) {
+                plazaMap[plaza][mKey].open++;
+                
+                // Collection Achieve > 0 means collection was made
+                if (achieve > 0) {
+                    plazaMap[plaza][mKey].coll++;
+                } else {
+                    // Achieve = 0 means NO collection - add to the list
+                    noCollectionAccounts.push({
+                        accountNo: accountNo,
+                        plaza: plaza,
+                        customerName: customerName,
+                        month: monthName
+                    });
+                }
+            }
+        });
+
+        generateHTMLTable(plazaMap, monthNames);
+        
+        // Process 2026 full year data
+        process2026Report(tangailRows, accountCol, plazaCol, customerCol, invDateCol, achieveCol);
+
+        // Process 2025 data
+        process2025Report(tangailRows, accountCol, plazaCol, customerCol, invDateCol, achieveCol);
+
+        // Process Combined 2025 & 2026 report
+        processCombinedReport(tangailRows, accountCol, plazaCol, customerCol, invDateCol, achieveCol);
+        
+        // Hide loading, show success message and download buttons
+        document.getElementById('loadingIndicator').classList.remove('active');
+        document.getElementById('successMessage').classList.add('active');
+        document.getElementById('downloadBtn').style.display = 'inline-flex';
+        document.getElementById('downloadDetailBtn').style.display = 'inline-flex';
+        
+        processedData = plazaMap;
+
+        // Scroll to report
+        setTimeout(() => {
+            document.getElementById('reportContainer').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 300);
+    }
+
+    function process2026Report(tangailRows, accountCol, plazaCol, customerCol, invDateCol, achieveCol) {
+        const allMonths = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+        const plazaMap2026 = {};
+        noCollectionAccounts2026 = [];
+
+        tangailRows.forEach(row => {
+            const accountNo = row[accountCol];
+            const plaza = row[plazaCol];
+            const customerName = row[customerCol] || 'N/A';
+            const date = new Date(row[invDateCol]);
+            const year = date.getFullYear();
+            const achieve = parseFloat(row[achieveCol]) || 0;
+
+            if (year !== 2026) return;
+
+            const monthName = date.toLocaleString('en-US', { month: 'long' });
+
+            if (!plazaMap2026[plaza]) {
+                plazaMap2026[plaza] = {};
+                allMonths.forEach(m => { plazaMap2026[plaza][m] = { open: 0, coll: 0 }; });
+            }
+
+            plazaMap2026[plaza][monthName].open++;
+            if (achieve > 0) {
+                plazaMap2026[plaza][monthName].coll++;
+            } else {
+                noCollectionAccounts2026.push({ accountNo, plaza, customerName, month: monthName });
+            }
+        });
+
+        const has2026Data = Object.keys(plazaMap2026).length > 0;
+        if (has2026Data) {
+            generate2026HTMLTable(plazaMap2026, allMonths);
+            document.getElementById('report2026Section').style.display = 'block';
+            document.getElementById('download2026SummaryBtn').style.display = 'inline-flex';
+            document.getElementById('download2026DetailBtn').style.display = 'inline-flex';
+            processedData2026 = plazaMap2026;
+        }
+    }
+
+    function generate2026HTMLTable(plazaMap, allMonths) {
+        // Only show months that have data
+        const activeMonths = allMonths.filter(m =>
+            Object.values(plazaMap).some(p => p[m].open > 0)
+        );
+
+        const colSpan = 2 + (activeMonths.length * 3) + 4;
+
+        let html = `<table>
+            <tr><td colspan="${colSpan}" class="title-header">2026 Full Year No Coll Status (Month Wise)</td></tr>
+            <tr><td colspan="${colSpan}" class="area-header">Area Name : Tangail</td></tr>
+            <tr class="month-header">
+                <td colspan="2"></td>
+                ${activeMonths.map(m => `<td colspan="3">${m.substring(0,3)},2026</td>`).join('')}
+                <td colspan="4">Total : Jan-Dec</td>
+            </tr>
+            <tr class="sub-header">
+                <td>SL</td><td>Plaza Name</td>
+                ${activeMonths.map(() => `<td>Open</td><td>Coll</td><td>No Coll</td>`).join('')}
+                <td>Total Open</td><td>Total Coll</td><td>No Coll</td><td>%</td>
+            </tr>`;
+
+        let sl = 1;
+        const grandTotals = { tO: 0, tC: 0 };
+        const monthTotals = {};
+        activeMonths.forEach(m => { monthTotals[m] = { open: 0, coll: 0 }; });
+
+        Object.keys(plazaMap).sort().forEach(plaza => {
+            const p = plazaMap[plaza];
+            let tOpen = 0, tColl = 0;
+            activeMonths.forEach(m => { tOpen += p[m].open; tColl += p[m].coll; });
+            const tNo = tOpen - tColl;
+            const pct = tOpen > 0 ? ((tColl / tOpen) * 100).toFixed(2) : "0.00";
+
+            grandTotals.tO += tOpen;
+            grandTotals.tC += tColl;
+            activeMonths.forEach(m => { monthTotals[m].open += p[m].open; monthTotals[m].coll += p[m].coll; });
+
+            html += `<tr>
+                <td class="sl-cell">${sl++}</td>
+                <td class="plaza-cell">${plaza}</td>
+                ${activeMonths.map(m => `
+                    <td>${p[m].open}</td>
+                    <td>${p[m].coll}</td>
+                    <td class="${getCollClass(p[m].open - p[m].coll)}">${p[m].open - p[m].coll}</td>
+                `).join('')}
+                <td>${tOpen}</td><td>${tColl}</td>
+                <td class="${getCollClass(tNo)}">${tNo}</td>
+                <td>${pct}</td>
+            </tr>`;
+        });
+
+        const grandNo = grandTotals.tO - grandTotals.tC;
+        html += `<tr class="total-row">
+            <td colspan="2" style="text-align:right">Total=</td>
+            ${activeMonths.map(m => `
+                <td>${monthTotals[m].open}</td>
+                <td>${monthTotals[m].coll}</td>
+                <td>${monthTotals[m].open - monthTotals[m].coll}</td>
+            `).join('')}
+            <td>${grandTotals.tO}</td><td>${grandTotals.tC}</td>
+            <td>${grandNo}</td>
+            <td>${grandTotals.tO > 0 ? ((grandTotals.tC / grandTotals.tO) * 100).toFixed(2) : '0.00'}%</td>
+        </tr></table>`;
+
+        document.getElementById('report2026Container').innerHTML = html;
+    }
+
+    function download2026Excel() {
+        const table = document.querySelector('#report2026Container table');
+        if (!table) { alert('No 2026 data available.'); return; }
+        const wb = XLSX.utils.table_to_book(table, { sheet: '2026 Full Year Summary' });
+        XLSX.writeFile(wb, 'Tangail_2026_Full_Year_Summary.xlsx');
+    }
+
+    function download2026DetailedReport() {
+        if (noCollectionAccounts2026.length === 0) { alert('No 2026 no-collection accounts found.'); return; }
+
+        const monthOrder = { 'January':1,'February':2,'March':3,'April':4,'May':5,'June':6,'July':7,'August':8,'September':9,'October':10,'November':11,'December':12 };
+        const sorted = noCollectionAccounts2026.sort((a, b) => {
+            if (a.plaza !== b.plaza) return a.plaza.localeCompare(b.plaza);
+            return monthOrder[a.month] - monthOrder[b.month];
+        });
+
+        const wsData = [
+            ['No Collection Account Details - Tangail Area (Full Year 2026)'],
+            ['Generated on: ' + new Date().toLocaleString()],
+            [],
+            ['S/N', 'Plaza', 'Account No.', 'Customer Name', 'Month', 'Status']
+        ];
+
+        sorted.forEach((acc, i) => {
+            wsData.push([i + 1, acc.plaza, acc.accountNo, acc.customerName, acc.month + ' 2026', 'No Collection']);
+        });
+
+        wsData.push([], ['Total Accounts with No Collection:', sorted.length]);
+
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.aoa_to_sheet(wsData);
+        ws['!cols'] = [{ wch:8 },{ wch:25 },{ wch:15 },{ wch:30 },{ wch:15 },{ wch:15 }];
+        XLSX.utils.book_append_sheet(wb, ws, '2026 No Collection Details');
+        XLSX.writeFile(wb, 'Tangail_2026_Full_Year_No_Collection.xlsx');
+    }
+
+    function process2025Report(tangailRows, accountCol, plazaCol, customerCol, invDateCol, achieveCol) {
+        const allMonths = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+        const plazaMap2025 = {};
+        noCollectionAccounts2025 = [];
+
+        tangailRows.forEach(row => {
+            const accountNo = row[accountCol];
+            const plaza = row[plazaCol];
+            const customerName = row[customerCol] || 'N/A';
+            const date = new Date(row[invDateCol]);
+            const year = date.getFullYear();
+            const achieve = parseFloat(row[achieveCol]) || 0;
+
+            if (year !== 2025) return;
+
+            const monthName = date.toLocaleString('en-US', { month: 'long' });
+
+            if (!plazaMap2025[plaza]) {
+                plazaMap2025[plaza] = {};
+                allMonths.forEach(m => { plazaMap2025[plaza][m] = { open: 0, coll: 0 }; });
+            }
+
+            plazaMap2025[plaza][monthName].open++;
+            if (achieve > 0) {
+                plazaMap2025[plaza][monthName].coll++;
+            } else {
+                noCollectionAccounts2025.push({ accountNo, plaza, customerName, month: monthName });
+            }
+        });
+
+        const has2025Data = Object.keys(plazaMap2025).length > 0;
+        if (has2025Data) {
+            generate2025HTMLTable(plazaMap2025, allMonths);
+            document.getElementById('report2025Section').style.display = 'block';
+            document.getElementById('download2025Btn').style.display = 'inline-flex';
+            document.getElementById('download2025DetailBtn').style.display = 'inline-flex';
+            processedData2025 = plazaMap2025;
+        }
+    }
+
+    function generate2025HTMLTable(plazaMap, allMonths) {
+        const activeMonths = allMonths.filter(m =>
+            Object.values(plazaMap).some(p => p[m].open > 0)
+        );
+
+        const colSpan = 2 + activeMonths.length + 4;
+
+        let html = `<table>
+            <tr><td colspan="${colSpan}" class="title-header">2025 Full Year No Coll Status (Month Wise)</td></tr>
+            <tr><td colspan="${colSpan}" class="area-header">Area Name : Tangail</td></tr>
+            <tr class="month-header">
+                <td colspan="2"></td>
+                ${activeMonths.map(m => `<td>${m.substring(0,3)},2025</td>`).join('')}
+                <td>Total Open</td><td>Total Coll</td><td>No Coll</td><td>%</td>
+            </tr>
+            <tr class="sub-header">
+                <td>SL</td><td>Plaza Name</td>
+                ${activeMonths.map(() => `<td>No Coll</td>`).join('')}
+                <td>Total Open</td><td>Total Coll</td><td>No Coll</td><td>%</td>
+            </tr>`;
+
+        let sl = 1;
+        const grandTotals = { tO: 0, tC: 0 };
+        const monthTotals = {};
+        activeMonths.forEach(m => { monthTotals[m] = { open: 0, coll: 0 }; });
+
+        Object.keys(plazaMap).sort().forEach(plaza => {
+            const p = plazaMap[plaza];
+            let tOpen = 0, tColl = 0;
+            activeMonths.forEach(m => { tOpen += p[m].open; tColl += p[m].coll; });
+            const tNo = tOpen - tColl;
+            const pct = tOpen > 0 ? ((tColl / tOpen) * 100).toFixed(2) : "0.00";
+
+            grandTotals.tO += tOpen;
+            grandTotals.tC += tColl;
+            activeMonths.forEach(m => { monthTotals[m].open += p[m].open; monthTotals[m].coll += p[m].coll; });
+
+            html += `<tr>
+                <td class="sl-cell">${sl++}</td>
+                <td class="plaza-cell">${plaza}</td>
+                ${activeMonths.map(m => `
+                    <td class="${getCollClass(p[m].open - p[m].coll)}">${p[m].open - p[m].coll}</td>
+                `).join('')}
+                <td>${tOpen}</td><td>${tColl}</td>
+                <td class="${getCollClass(tNo)}">${tNo}</td>
+                <td>${pct}</td>
+            </tr>`;
+        });
+
+        const grandNo = grandTotals.tO - grandTotals.tC;
+        html += `<tr class="total-row">
+            <td colspan="2" style="text-align:right">Total=</td>
+            ${activeMonths.map(m => `<td>${monthTotals[m].open - monthTotals[m].coll}</td>`).join('')}
+            <td>${grandTotals.tO}</td><td>${grandTotals.tC}</td>
+            <td>${grandNo}</td>
+            <td>${grandTotals.tO > 0 ? ((grandTotals.tC / grandTotals.tO) * 100).toFixed(2) : '0.00'}%</td>
+        </tr></table>`;
+
+        document.getElementById('report2025Container').innerHTML = html;
+    }
+
+    function generateHTMLTable(plazaMap, monthNames) {
+        const monthLabels = monthNames.map(m => `${m.full},${m.year}`).join(', ');
+        const monthAbbr = monthNames.map(m => m.short).join('-');
+        
+        let html = `<table>
+            <tr><td colspan="15" class="title-header">Last 3 Month No Coll Status (${monthLabels})</td></tr>
+            <tr><td colspan="15" class="area-header">Area Name : Tangail</td></tr>
+            <tr class="month-header">
+                <td colspan="2"></td>
+                <td colspan="3">${monthNames[0].full},${monthNames[0].year}</td>
+                <td colspan="3">${monthNames[1].full},${monthNames[1].year}</td>
+                <td colspan="3">${monthNames[2].full},${monthNames[2].year}</td>
+                <td colspan="4">Total : ${monthAbbr}</td>
+            </tr>
+            <tr class="sub-header">
+                <td>SL</td><td>Plaza Name</td>
+                <td>Open A/C</td><td>Coll A/C</td><td>No Coll</td>
+                <td>Open A/C</td><td>Coll A/C</td><td>No Coll</td>
+                <td>Open A/C</td><td>Coll A/C</td><td>No Coll</td>
+                <td>Total Open</td><td>Total Coll</td><td>No Coll</td><td>%</td>
+            </tr>`;
+
+        let sl = 1;
+        const totals = { 
+            m0O:0, m0C:0, m1O:0, m1C:0, m2O:0, m2C:0, tO:0, tC:0 
+        };
+
+        Object.keys(plazaMap).sort().forEach(plaza => {
+            const p = plazaMap[plaza];
+            const tOpen = p.month0.open + p.month1.open + p.month2.open;
+            const tColl = p.month0.coll + p.month1.coll + p.month2.coll;
+            const tNo = tOpen - tColl;
+            const pct = tOpen > 0 ? ((tColl / tOpen) * 100).toFixed(2) : "0.00";
+
+            totals.m0O += p.month0.open; totals.m0C += p.month0.coll;
+            totals.m1O += p.month1.open; totals.m1C += p.month1.coll;
+            totals.m2O += p.month2.open; totals.m2C += p.month2.coll;
+            totals.tO += tOpen; totals.tC += tColl;
+
+            html += `<tr>
+                <td class="sl-cell">${sl++}</td>
+                <td class="plaza-cell">${plaza}</td>
+                <td>${p.month0.open}</td><td>${p.month0.coll}</td><td class="${getCollClass(p.month0.open - p.month0.coll)}">${p.month0.open - p.month0.coll}</td>
+                <td>${p.month1.open}</td><td>${p.month1.coll}</td><td class="${getCollClass(p.month1.open - p.month1.coll)}">${p.month1.open - p.month1.coll}</td>
+                <td>${p.month2.open}</td><td>${p.month2.coll}</td><td class="${getCollClass(p.month2.open - p.month2.coll)}">${p.month2.open - p.month2.coll}</td>
+                <td>${tOpen}</td><td>${tColl}</td><td class="${getCollClass(tNo)}">${tNo}</td>
+                <td>${pct}</td>
+            </tr>`;
+        });
+
+        // Totals Row
+        html += `<tr class="total-row">
+            <td colspan="2" style="text-align:right">Total=</td>
+            <td>${totals.m0O}</td><td>${totals.m0C}</td><td>${totals.m0O - totals.m0C}</td>
+            <td>${totals.m1O}</td><td>${totals.m1C}</td><td>${totals.m1O - totals.m1C}</td>
+            <td>${totals.m2O}</td><td>${totals.m2C}</td><td>${totals.m2O - totals.m2C}</td>
+            <td>${totals.tO}</td><td>${totals.tC}</td><td>${totals.tO - totals.tC}</td>
+            <td>${((totals.tC / totals.tO) * 100).toFixed(2)}%</td>
+        </tr></table>`;
+
+        document.getElementById('reportContainer').innerHTML = html;
+    }
+
+    function getCollClass(val) {
+        if (val === 0) return 'zero-coll-cell';
+        if (val > 0) return 'no-coll-cell';
+        return '';
+    }
+
+    function downloadExcel() {
+        const table = document.querySelector("table");
+        const wb = XLSX.utils.table_to_book(table, { sheet: "Summary Report" });
+        XLSX.writeFile(wb, "Tangail_No_Coll_Summary.xlsx");
+    }
+
+    function downloadDetailedReport() {
+        if (noCollectionAccounts.length === 0) {
+            alert("No accounts with zero collection found.");
+            return;
+        }
+
+        // Sort by plaza and month
+        const sortedAccounts = noCollectionAccounts.sort((a, b) => {
+            if (a.plaza !== b.plaza) return a.plaza.localeCompare(b.plaza);
+            const monthOrder = { 'January': 1, 'February': 2, 'March': 3 };
+            return monthOrder[a.month] - monthOrder[b.month];
+        });
+
+        // Create worksheet data
+        const wsData = [
+            ['No Collection Account Details - Tangail Area'],
+            ['Generated on: ' + new Date().toLocaleString()],
+            [],
+            ['S/N', 'Plaza', 'Account No.', 'Customer Name', 'Month', 'Status']
+        ];
+
+        let serialNumber = 1;
+        sortedAccounts.forEach(account => {
+            wsData.push([
+                serialNumber++,
+                account.plaza,
+                account.accountNo,
+                account.customerName,
+                account.month + ' 2026',
+                'No Collection'
+            ]);
+        });
+
+        // Add summary at the end
+        wsData.push([]);
+        wsData.push(['Total Accounts with No Collection:', sortedAccounts.length]);
+
+        // Create workbook
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.aoa_to_sheet(wsData);
+
+        // Set column widths
+        ws['!cols'] = [
+            { wch: 8 },   // S/N
+            { wch: 25 },  // Plaza
+            { wch: 15 },  // Account No.
+            { wch: 30 },  // Customer Name
+            { wch: 15 },  // Month
+            { wch: 15 }   // Status
+        ];
+
+        // Style the header row
+        const range = XLSX.utils.decode_range(ws['!ref']);
+        for (let C = range.s.c; C <= range.e.c; ++C) {
+            const address = XLSX.utils.encode_col(C) + "4";
+            if (!ws[address]) continue;
+            ws[address].s = {
+                font: { bold: true },
+                fill: { fgColor: { rgb: "FFD966" } }
+            };
+        }
+
+        XLSX.utils.book_append_sheet(wb, ws, "No Collection Details");
+        XLSX.writeFile(wb, "Tangail_No_Collection_Accounts.xlsx");
+    }
+
+    function download2025Excel() {
+        const table = document.querySelector("#report2025Container table");
+        if (!table) {
+            alert("No 2025 data available to download.");
+            return;
+        }
+        const wb = XLSX.utils.table_to_book(table, { sheet: "2025 Summary Report" });
+        XLSX.writeFile(wb, "Tangail_2025_No_Coll_Summary.xlsx");
+    }
+
+    function download2025DetailedReport() {
+        if (noCollectionAccounts2025.length === 0) {
+            alert("No 2025 accounts with zero collection found.");
+            return;
+        }
+
+        // Sort by plaza and month
+        const monthOrder = { 
+            'January': 1, 'February': 2, 'March': 3, 'April': 4, 
+            'May': 5, 'June': 6, 'July': 7, 'August': 8, 
+            'September': 9, 'October': 10, 'November': 11, 'December': 12 
+        };
+        
+        const sortedAccounts = noCollectionAccounts2025.sort((a, b) => {
+            if (a.plaza !== b.plaza) return a.plaza.localeCompare(b.plaza);
+            return monthOrder[a.month] - monthOrder[b.month];
+        });
+
+        // Create worksheet data
+        const wsData = [
+            ['No Collection Account Details - Tangail Area (Full Year 2025)'],
+            ['Generated on: ' + new Date().toLocaleString()],
+            [],
+            ['S/N', 'Plaza', 'Account No.', 'Customer Name', 'Month', 'Status']
+        ];
+
+        let serialNumber = 1;
+        sortedAccounts.forEach(account => {
+            wsData.push([
+                serialNumber++,
+                account.plaza,
+                account.accountNo,
+                account.customerName,
+                account.month + ' 2025',
+                'No Collection'
+            ]);
+        });
+
+        // Add summary at the end
+        wsData.push([]);
+        wsData.push(['Total Accounts with No Collection:', sortedAccounts.length]);
+
+        // Create workbook
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.aoa_to_sheet(wsData);
+
+        // Set column widths
+        ws['!cols'] = [
+            { wch: 8 },   // S/N
+            { wch: 25 },  // Plaza
+            { wch: 15 },  // Account No.
+            { wch: 30 },  // Customer Name
+            { wch: 15 },  // Month
+            { wch: 15 }   // Status
+        ];
+
+        // Style the header row
+        const range = XLSX.utils.decode_range(ws['!ref']);
+        for (let C = range.s.c; C <= range.e.c; ++C) {
+            const address = XLSX.utils.encode_col(C) + "4";
+            if (!ws[address]) continue;
+            ws[address].s = {
+                font: { bold: true },
+                fill: { fgColor: { rgb: "FFD966" } }
+            };
+        }
+
+        XLSX.utils.book_append_sheet(wb, ws, "2025 No Collection Details");
+        XLSX.writeFile(wb, "Tangail_2025_Full_Year_No_Collection.xlsx");
+    }
+
+    function processCombinedReport(tangailRows, accountCol, plazaCol, customerCol, invDateCol, achieveCol) {
+        const plazaMapCombined = {};
+        noCollectionAccountsCombined = [];
+
+        tangailRows.forEach(row => {
+            const accountNo = row[accountCol];
+            const plaza = row[plazaCol];
+            const customerName = row[customerCol] || 'N/A';
+            const date = new Date(row[invDateCol]);
+            const year = date.getFullYear();
+            const achieve = parseFloat(row[achieveCol]) || 0;
+
+            if (year !== 2025 && year !== 2026) return;
+
+            if (!plazaMapCombined[plaza]) {
+                plazaMapCombined[plaza] = {
+                    y2025: { open: 0, coll: 0 },
+                    y2026: { open: 0, coll: 0 }
+                };
+            }
+
+            const yKey = year === 2025 ? 'y2025' : 'y2026';
+            plazaMapCombined[plaza][yKey].open++;
+            if (achieve > 0) {
+                plazaMapCombined[plaza][yKey].coll++;
+            } else {
+                noCollectionAccountsCombined.push({ accountNo, plaza, customerName, year: year });
+            }
+        });
+
+        const hasData = Object.keys(plazaMapCombined).length > 0;
+        if (hasData) {
+            generateCombinedHTMLTable(plazaMapCombined);
+            generateCombinedV2HTMLTable(plazaMapCombined);
+            document.getElementById('reportCombinedSection').style.display = 'block';
+            document.getElementById('reportCombinedV2Section').style.display = 'block';
+            document.getElementById('downloadCombinedBtn').style.display = 'inline-flex';
+            document.getElementById('downloadCombinedDetailBtn').style.display = 'inline-flex';
+            document.getElementById('downloadCombinedV2Btn').style.display = 'inline-flex';
+        }
+    }
+
+    function generateCombinedHTMLTable(plazaMap) {
+        const colSpan = 12; // SL + Plaza + 3(2025) + 3(2026) + 4(2025&2026 Total)
+
+        let html = `<table>
+            <tr><td colspan="${colSpan}" class="title-header">2025 vs 2026 Combined No Coll Status</td></tr>
+            <tr><td colspan="${colSpan}" class="area-header">Area Name : Tangail</td></tr>
+            <tr class="month-header">
+                <td colspan="2"></td>
+                <td colspan="3">2025 Full Year</td>
+                <td colspan="3">2026 Full Year</td>
+                <td colspan="4">2025 & 2026 Total</td>
+            </tr>
+            <tr class="sub-header">
+                <td>SL</td><td>Plaza Name</td>
+                <td>Open</td><td>Coll</td><td>No Coll</td>
+                <td>Open</td><td>Coll</td><td>No Coll</td>
+                <td>Total Open</td><td>Total Coll</td><td>No Coll</td><td>%</td>
+            </tr>`;
+
+        let sl = 1;
+        const grandTotals = {
+            y2025: { open: 0, coll: 0 },
+            y2026: { open: 0, coll: 0 }
+        };
+
+        Object.keys(plazaMap).sort().forEach(plaza => {
+            const p = plazaMap[plaza];
+            const no2025 = p.y2025.open - p.y2025.coll;
+            const no2026 = p.y2026.open - p.y2026.coll;
+            const tOpen = p.y2025.open + p.y2026.open;
+            const tColl = p.y2025.coll + p.y2026.coll;
+            const tNo = tOpen - tColl;
+            const pct = tOpen > 0 ? ((tColl / tOpen) * 100).toFixed(2) : "0.00";
+
+            grandTotals.y2025.open += p.y2025.open;
+            grandTotals.y2025.coll += p.y2025.coll;
+            grandTotals.y2026.open += p.y2026.open;
+            grandTotals.y2026.coll += p.y2026.coll;
+
+            html += `<tr>
+                <td class="sl-cell">${sl++}</td>
+                <td class="plaza-cell">${plaza}</td>
+                <td>${p.y2025.open}</td>
+                <td>${p.y2025.coll}</td>
+                <td class="${getCollClass(no2025)}">${no2025}</td>
+                <td>${p.y2026.open}</td>
+                <td>${p.y2026.coll}</td>
+                <td class="${getCollClass(no2026)}">${no2026}</td>
+                <td>${tOpen}</td>
+                <td>${tColl}</td>
+                <td class="${getCollClass(tNo)}">${tNo}</td>
+                <td>${pct}</td>
+            </tr>`;
+        });
+
+        const grandNo2025 = grandTotals.y2025.open - grandTotals.y2025.coll;
+        const grandNo2026 = grandTotals.y2026.open - grandTotals.y2026.coll;
+        const gtOpen = grandTotals.y2025.open + grandTotals.y2026.open;
+        const gtColl = grandTotals.y2025.coll + grandTotals.y2026.coll;
+        const gtNo = gtOpen - gtColl;
+        const gtPct = gtOpen > 0 ? ((gtColl / gtOpen) * 100).toFixed(2) : '0.00';
+
+        html += `<tr class="total-row">
+            <td colspan="2" style="text-align:right">Total=</td>
+            <td>${grandTotals.y2025.open}</td>
+            <td>${grandTotals.y2025.coll}</td>
+            <td>${grandNo2025}</td>
+            <td>${grandTotals.y2026.open}</td>
+            <td>${grandTotals.y2026.coll}</td>
+            <td>${grandNo2026}</td>
+            <td>${gtOpen}</td>
+            <td>${gtColl}</td>
+            <td>${gtNo}</td>
+            <td>${gtPct}%</td>
+        </tr></table>`;
+
+        document.getElementById('reportCombinedContainer').innerHTML = html;
+    }
+
+    function downloadCombinedExcel() {
+        const table = document.querySelector('#reportCombinedContainer table');
+        if (!table) { alert('No combined data available.'); return; }
+        const wb = XLSX.utils.table_to_book(table, { sheet: '2025 vs 2026 Combined' });
+        XLSX.writeFile(wb, 'Tangail_2025_2026_Combined_Report.xlsx');
+    }
+
+    function downloadCombinedDetailedReport() {
+        if (noCollectionAccountsCombined.length === 0) { alert('No combined no-collection accounts found.'); return; }
+
+        const sorted = noCollectionAccountsCombined.sort((a, b) => {
+            if (a.year !== b.year) return a.year - b.year;
+            if (a.plaza !== b.plaza) return a.plaza.localeCompare(b.plaza);
+            return String(a.accountNo).localeCompare(String(b.accountNo));
+        });
+
+        const wsData = [
+            ['No Collection Account Details - Tangail Area (2025 & 2026 Combined)'],
+            ['Generated on: ' + new Date().toLocaleString()],
+            [],
+            ['S/N', 'Year', 'Plaza', 'Account No.', 'Customer Name', 'Status']
+        ];
+
+        sorted.forEach((acc, i) => {
+            wsData.push([i + 1, acc.year, acc.plaza, acc.accountNo, acc.customerName, 'No Collection']);
+        });
+
+        wsData.push([], ['Total Accounts with No Collection:', sorted.length]);
+
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.aoa_to_sheet(wsData);
+        ws['!cols'] = [{ wch:8 },{ wch:8 },{ wch:25 },{ wch:15 },{ wch:30 },{ wch:15 }];
+        XLSX.utils.book_append_sheet(wb, ws, '2025 & 2026 No Coll Details');
+        XLSX.writeFile(wb, 'Tangail_2025_2026_No_Collection_Accounts.xlsx');
+    }
+
+    function generateCombinedV2HTMLTable(plazaMap) {
+        const colSpan = 12; // SL + Plaza + 3(2025) + 3(2026) + 4(Total)
+
+        let html = `<table class="combined-v2-table">
+            <thead>
+            <tr><td colspan="${colSpan}" class="cv2-title">2025 vs 2026 Combined No Coll Status</td></tr>
+            <tr><td colspan="${colSpan}" class="cv2-area">Area Name : Tangail</td></tr>
+            <tr>
+                <td colspan="2" class="cv2-group-header" style="background:#003366;color:#ffd700;"></td>
+                <td colspan="3" class="cv2-group-header cv2-group-2025">2025 Full Year</td>
+                <td colspan="3" class="cv2-group-header cv2-group-2026">2026 Full Year</td>
+                <td colspan="4" class="cv2-group-header cv2-group-total">2025 & 2026 Total</td>
+            </tr>
+            <tr>
+                <td class="cv2-sub-header">SL</td>
+                <td class="cv2-sub-header">Plaza Name</td>
+                <td class="cv2-sub-header">Open</td>
+                <td class="cv2-sub-header">Coll</td>
+                <td class="cv2-sub-header" style="background:#003366;color:#ffd700;">No Coll</td>
+                <td class="cv2-sub-header-red">Open</td>
+                <td class="cv2-sub-header-red">Coll</td>
+                <td class="cv2-sub-header-red" style="background:#cc0000;color:#ffd700;">No Coll</td>
+                <td class="cv2-sub-header-red">Total Open</td>
+                <td class="cv2-sub-header-red">Total Coll</td>
+                <td class="cv2-sub-header-red" style="background:#cc0000;color:#ffd700;">No Coll</td>
+                <td class="cv2-sub-header-red">%</td>
+            </tr>
+            </thead>
+            <tbody>`;
+
+        let sl = 1;
+        const grandTotals = {
+            y2025: { open: 0, coll: 0 },
+            y2026: { open: 0, coll: 0 }
+        };
+
+        Object.keys(plazaMap).sort().forEach(plaza => {
+            const p = plazaMap[plaza];
+            const no2025 = p.y2025.open - p.y2025.coll;
+            const no2026 = p.y2026.open - p.y2026.coll;
+            const tOpen = p.y2025.open + p.y2026.open;
+            const tColl = p.y2025.coll + p.y2026.coll;
+            const tNo = tOpen - tColl;
+            const pct = tOpen > 0 ? Math.round((tColl / tOpen) * 100) : 0;
+
+            grandTotals.y2025.open += p.y2025.open;
+            grandTotals.y2025.coll += p.y2025.coll;
+            grandTotals.y2026.open += p.y2026.open;
+            grandTotals.y2026.coll += p.y2026.coll;
+
+            const noColl2025Class = no2025 === 0 ? 'cv2-nocoll-zero' : 'cv2-nocoll';
+            const noColl2026Class = no2026 === 0 ? 'cv2-nocoll-zero' : 'cv2-nocoll-red';
+            const noCollTotalClass = tNo === 0 ? 'cv2-nocoll-zero' : 'cv2-nocoll-red';
+
+            html += `<tr>
+                <td class="cv2-sl">${sl++}</td>
+                <td class="cv2-plaza">${plaza}</td>
+                <td class="cv2-data">${p.y2025.open}</td>
+                <td class="cv2-data">${p.y2025.coll}</td>
+                <td class="${noColl2025Class}">${no2025}</td>
+                <td class="cv2-data">${p.y2026.open}</td>
+                <td class="cv2-data">${p.y2026.coll}</td>
+                <td class="${noColl2026Class}">${no2026}</td>
+                <td class="cv2-data">${tOpen}</td>
+                <td class="cv2-data">${tColl}</td>
+                <td class="${noCollTotalClass}">${tNo}</td>
+                <td class="cv2-pct">${pct}%</td>
+            </tr>`;
+        });
+
+        const grandNo2025 = grandTotals.y2025.open - grandTotals.y2025.coll;
+        const grandNo2026 = grandTotals.y2026.open - grandTotals.y2026.coll;
+        const gtOpen = grandTotals.y2025.open + grandTotals.y2026.open;
+        const gtColl = grandTotals.y2025.coll + grandTotals.y2026.coll;
+        const gtNo = gtOpen - gtColl;
+        const gtPct = gtOpen > 0 ? Math.round((gtColl / gtOpen) * 100) : 0;
+
+        html += `<tr class="cv2-total-row">
+            <td colspan="2" class="cv2-total-label">Total=</td>
+            <td>${grandTotals.y2025.open}</td>
+            <td>${grandTotals.y2025.coll}</td>
+            <td class="cv2-total-nocoll">${grandNo2025}</td>
+            <td>${grandTotals.y2026.open}</td>
+            <td>${grandTotals.y2026.coll}</td>
+            <td class="cv2-total-nocoll">${grandNo2026}</td>
+            <td>${gtOpen}</td>
+            <td>${gtColl}</td>
+            <td class="cv2-total-nocoll">${gtNo}</td>
+            <td class="cv2-total-pct">${gtPct}%</td>
+        </tr></tbody></table>`;
+
+        document.getElementById('reportCombinedV2Container').innerHTML = html;
+    }
+
+    function downloadCombinedV2Excel() {
+        const table = document.querySelector('#reportCombinedV2Container table');
+        if (!table) { alert('No combined V2 data available.'); return; }
+        const wb = XLSX.utils.table_to_book(table, { sheet: '2025 vs 2026 Combined V2' });
+        XLSX.writeFile(wb, 'Tangail_2025_2026_Combined_V2_Report.xlsx');
+    }
+</script>
+
+</body>
+</html>
