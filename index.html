@@ -955,15 +955,59 @@
             return;
         }
 
-        const headers = rows[headerRowIdx];
-        const dataRows = rows.slice(headerRowIdx + 1);
+        const headers = (rows[headerRowIdx] || []).map(h => h == null ? '' : String(h).trim());
+        const subHeaders = (rows[headerRowIdx + 1] || []).map(h => h == null ? '' : String(h).trim());
+        const findCol = (...names) => headers.findIndex(h => h && names.some(n => h.includes(n)));
 
-        const accountCol = headers.findIndex(h => h && h.includes('Account No.'));
-        const areaCol = headers.findIndex(h => h && h.includes('Area'));
-        const plazaCol = headers.findIndex(h => h && h.includes('Plaza'));
-        const invDateCol = headers.findIndex(h => h && h.includes('Invoice Date'));
-        const achieveCol = headers.findIndex(h => h && h.includes('Achieve'));
-        const customerCol = headers.findIndex(h => h && (h.includes('Customer Name') || h.includes('Name')));
+        const accountCol = findCol('Account No.');
+        const areaCol = findCol('Area');
+        const plazaCol = findCol('Plaza');
+        const customerCol = findCol('Customer Name', 'Name');
+        // Old format: "Invoice Date"; new format (Nov 2026+): "Sale Date"
+        let invDateCol = findCol('Invoice Date');
+        if (invDateCol === -1) invDateCol = findCol('Sale Date');
+
+        // Old format: "Achieve" column. New format: two-row header where
+        // "Current Month Information" group has a "Collection Amount" sub-column.
+        let achieveCol = findCol('Achieve');
+        if (achieveCol === -1) {
+            const groupStart = findCol('Current Month Information');
+            if (groupStart !== -1) {
+                let groupEnd = headers.findIndex((h, i) => i > groupStart && h);
+                if (groupEnd === -1) groupEnd = subHeaders.length;
+                for (let i = groupStart; i < groupEnd; i++) {
+                    if (subHeaders[i] === 'Collection Amount') { achieveCol = i; break; }
+                }
+            }
+        }
+
+        if (invDateCol === -1 || achieveCol === -1) {
+            alert("Could not find the date ('Sale Date' / 'Invoice Date') or collection ('Collection Amount' / 'Achieve') column. Please check the file format.");
+            document.getElementById('loadingIndicator').classList.remove('active');
+            return;
+        }
+
+        // Normalise rows so the rest of the report code works unchanged:
+        // parse text dates like "24-May-26" and amounts like "2,292".
+        const monthIdx = { jan:0, feb:1, mar:2, apr:3, may:4, jun:5, jul:6, aug:7, sep:8, oct:9, nov:10, dec:11 };
+        const parseDate = v => {
+            if (v instanceof Date) return v;
+            if (typeof v === 'number') return new Date(Math.round((v - 25569) * 86400000) + new Date().getTimezoneOffset() * 60000);
+            const m = String(v || '').trim().match(/^(\d{1,2})[-\/ ]([A-Za-z]{3})[A-Za-z]*[-\/ ](\d{2,4})$/);
+            if (m && monthIdx[m[2].toLowerCase()] !== undefined) {
+                let y = parseInt(m[3], 10);
+                if (y < 100) y += 2000;
+                return new Date(y, monthIdx[m[2].toLowerCase()], parseInt(m[1], 10));
+            }
+            return new Date(v);
+        };
+        const dataRows = rows.slice(headerRowIdx + 1).map(row => {
+            if (!row) return row;
+            const r = row.slice();
+            r[invDateCol] = parseDate(r[invDateCol]);
+            r[achieveCol] = parseFloat(String(r[achieveCol] == null ? '' : r[achieveCol]).replace(/,/g, '')) || 0;
+            return r;
+        });
 
         // Calculate last 3 months dynamically (excluding current month)
         const currentDate = new Date();
