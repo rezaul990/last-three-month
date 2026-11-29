@@ -6,6 +6,8 @@
     <title>Tangail Area Collection Reporting System</title>
     <!-- Load SheetJS for Excel Processing -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <!-- Fonts for the Card Collection Update picture (Bengali title + numbers) -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@700&family=Roboto:wght@500;700&display=swap">
     <style>
         :root {
             --peach: #f4b084;
@@ -400,6 +402,52 @@
 
         .total-row td {
             padding: 12px 8px;
+        }
+
+        .prev-day-input {
+            width: 80px;
+            padding: 4px 6px;
+            border: 1px solid #94a3b8;
+            border-radius: 4px;
+            text-align: center;
+            font-size: 13px;
+            background: #fffbea;
+        }
+
+        .today-coll-cell {
+            font-weight: bold;
+            color: #166534;
+        }
+
+        .today-coll-negative {
+            font-weight: bold;
+            color: #b91c1c;
+        }
+
+        .overdue-up {
+            color: #b91c1c;
+            font-weight: bold;
+        }
+
+        .overdue-down {
+            color: #15803d;
+            font-weight: bold;
+        }
+
+        .card-picture-canvas {
+            display: block;
+            width: 100%;
+            max-width: 640px;
+            margin: 16px auto 0;
+            border-radius: 8px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+        }
+
+        .picture-hint {
+            text-align: center;
+            color: #64748b;
+            font-size: 13px;
+            margin: 0 0 8px;
         }
 
         /* Responsive Design */
@@ -844,6 +892,45 @@
             <!-- New Screenshot-Style Combined Report will be injected here -->
         </div>
     </div>
+
+    <!-- Plaza Wise Collection Summary (all accounts, current month) -->
+    <div id="reportPlazaSummarySection" style="display: none;">
+        <div class="section-divider"></div>
+        <h3 class="section-title">📊 Plaza Wise Collection Summary</h3>
+        <div class="button-group">
+            <button id="downloadPlazaSummaryBtn" class="btn btn-download">Download Plaza Wise Summary</button>
+            <button id="downloadPlazaTemplateBtn" class="btn btn-download-detail">Download Target / Prev Day Template</button>
+            <button id="bulkUploadPlazaBtn" class="btn btn-download-detail">Bulk Upload Target / Prev Day</button>
+            <input type="file" id="bulkPlazaFileInput" accept=".xls,.xlsx,.csv" style="display:none" />
+            <button id="generatePictureBtn" class="btn btn-download">Generate Picture</button>
+        </div>
+        <div id="reportPlazaSummaryContainer">
+            <!-- Plaza Wise Summary will be injected here -->
+        </div>
+
+        <div id="cardPictureSection" style="display: none;">
+            <div class="section-divider"></div>
+            <h3 class="section-title">🖼️ Card Collection Update Picture</h3>
+            <p class="picture-hint">Rows with Ach below 10 are shown in red.</p>
+            <div class="button-group">
+                <button id="downloadPictureBtn" class="btn btn-download">Download Picture (PNG)</button>
+                <button id="copyPictureBtn" class="btn btn-download-detail">Copy Picture</button>
+            </div>
+            <canvas id="cardPictureCanvas" class="card-picture-canvas"></canvas>
+        </div>
+    </div>
+
+    <!-- Plaza Wise Overdue (Opening vs Closing) -->
+    <div id="reportOverdueSection" style="display: none;">
+        <div class="section-divider"></div>
+        <h3 class="section-title">📊 Plaza Wise Overdue (Opening vs Closing)</h3>
+        <div class="button-group">
+            <button id="downloadOverdueBtn" class="btn btn-download">Download Overdue Report</button>
+        </div>
+        <div id="reportOverdueContainer">
+            <!-- Overdue report will be injected here -->
+        </div>
+    </div>
 </div>
 </div>
 
@@ -873,6 +960,14 @@
     document.getElementById('downloadCombinedBtn').addEventListener('click', downloadCombinedExcel);
     document.getElementById('downloadCombinedDetailBtn').addEventListener('click', downloadCombinedDetailedReport);
     document.getElementById('downloadCombinedV2Btn').addEventListener('click', downloadCombinedV2Excel);
+    document.getElementById('downloadPlazaSummaryBtn').addEventListener('click', downloadPlazaSummaryExcel);
+    document.getElementById('downloadPlazaTemplateBtn').addEventListener('click', downloadPlazaTemplate);
+    document.getElementById('bulkUploadPlazaBtn').addEventListener('click', () => document.getElementById('bulkPlazaFileInput').click());
+    document.getElementById('bulkPlazaFileInput').addEventListener('change', handleBulkPlazaUpload);
+    document.getElementById('generatePictureBtn').addEventListener('click', generateCardPicture);
+    document.getElementById('downloadPictureBtn').addEventListener('click', downloadCardPicture);
+    document.getElementById('copyPictureBtn').addEventListener('click', copyCardPicture);
+    document.getElementById('downloadOverdueBtn').addEventListener('click', downloadOverdueExcel);
 
     let processedData = null;
     let noCollectionAccounts = [];
@@ -881,6 +976,8 @@
     let processedData2026 = null;
     let noCollectionAccounts2026 = [];
     let noCollectionAccountsCombined = [];
+    let plazaSummaryData = null;
+    let overdueData = null;
 
     // Drag and Drop functionality
     const uploadSection = document.getElementById('uploadSection');
@@ -1080,7 +1177,29 @@
 
         // Process Combined 2025 & 2026 report
         processCombinedReport(tangailRows, accountCol, plazaCol, customerCol, invDateCol, achieveCol);
-        
+
+        // Plaza Wise summary over all accounts in the file (report month from file title, e.g. "November 2026")
+        const titleMonth = rows.slice(0, headerRowIdx).flat()
+            .map(v => v == null ? '' : String(v).trim())
+            .find(v => /^(January|February|March|April|May|June|July|August|September|October|November|December) \d{4}$/.test(v));
+        const reportMonth = titleMonth || new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' });
+        processPlazaSummaryReport(tangailRows, plazaCol, achieveCol, reportMonth);
+
+        // Plaza Wise Overdue: "Overdue" sub-column under the Opening / Closing Information groups
+        const findGroupSubCol = (groupName, subName) => {
+            const start = findCol(groupName);
+            if (start === -1) return -1;
+            let end = headers.findIndex((h, i) => i > start && h);
+            if (end === -1) end = Math.max(headers.length, subHeaders.length);
+            for (let i = start; i < end; i++) if (subHeaders[i] === subName) return i;
+            return -1;
+        };
+        const openOverdueCol = findGroupSubCol('Opening Information', 'Overdue');
+        const closeOverdueCol = findGroupSubCol('Closing Information', 'Overdue');
+        if (openOverdueCol !== -1 && closeOverdueCol !== -1) {
+            processOverdueReport(tangailRows, plazaCol, openOverdueCol, closeOverdueCol, reportMonth);
+        }
+
         // Hide loading, show success message and download buttons
         document.getElementById('loadingIndicator').classList.remove('active');
         document.getElementById('successMessage').classList.add('active');
@@ -1818,6 +1937,460 @@
         if (!table) { alert('No combined V2 data available.'); return; }
         const wb = XLSX.utils.table_to_book(table, { sheet: '2025 vs 2026 Combined V2' });
         XLSX.writeFile(wb, 'Tangail_2025_2026_Combined_V2_Report.xlsx');
+    }
+
+    function processPlazaSummaryReport(tangailRows, plazaCol, achieveCol, reportMonth) {
+        const plazaMap = {};
+        tangailRows.forEach(row => {
+            const plaza = row[plazaCol];
+            if (!plaza) return;
+            if (!plazaMap[plaza]) plazaMap[plaza] = { ac: 0, coll: 0 };
+            plazaMap[plaza].ac++;
+            if ((parseFloat(row[achieveCol]) || 0) > 0) plazaMap[plaza].coll++;
+        });
+
+        if (Object.keys(plazaMap).length === 0) return;
+
+        plazaSummaryData = { reportMonth, plazas: Object.keys(plazaMap).sort(), map: plazaMap };
+        const prevSaved = loadPrevDayQty();
+        const targetSaved = loadTargetQty();
+
+        let html = `<table>
+            <tr><td colspan="9" class="title-header">Plaza Wise Collection Summary (${reportMonth})</td></tr>
+            <tr><td colspan="9" class="area-header">Area Name : Tangail</td></tr>
+            <tr class="sub-header">
+                <td>SL</td><td>Plaza Name</td>
+                <td>Ac Qty</td><td>Collected Ach Qty</td><td>Not Coll Qty</td><td>Coll %</td>
+                <td>Target</td><td>Previous Day Total Collected Qty</td><td>Today Collected</td>
+            </tr>`;
+
+        let sl = 1, tAc = 0, tColl = 0;
+        plazaSummaryData.plazas.forEach((plaza, i) => {
+            const p = plazaMap[plaza];
+            const notColl = p.ac - p.coll;
+            const pct = p.ac > 0 ? ((p.coll / p.ac) * 100).toFixed(2) : '0.00';
+            const prev = prevSaved[plaza] ?? '';
+            const target = targetSaved[plaza] ?? '';
+            tAc += p.ac; tColl += p.coll;
+            html += `<tr>
+                <td class="sl-cell">${sl++}</td>
+                <td class="plaza-cell">${plaza}</td>
+                <td>${p.ac}</td><td>${p.coll}</td>
+                <td class="${getCollClass(notColl)}">${notColl}</td>
+                <td>${pct}%</td>
+                <td><input type="number" min="0" step="1" class="prev-day-input target-input" data-idx="${i}" value="${target}" placeholder="0"></td>
+                <td><input type="number" min="0" step="1" class="prev-day-input prev-input" data-idx="${i}" value="${prev}" placeholder="0"></td>
+                <td id="todayColl-${i}"></td>
+            </tr>`;
+        });
+
+        const tPct = tAc > 0 ? ((tColl / tAc) * 100).toFixed(2) : '0.00';
+        html += `<tr class="total-row">
+            <td colspan="2" style="text-align:right">Total=</td>
+            <td>${tAc}</td><td>${tColl}</td><td>${tAc - tColl}</td><td>${tPct}%</td>
+            <td id="targetTotal"></td><td id="prevDayTotal"></td><td id="todayCollTotal"></td>
+        </tr></table>`;
+
+        const container = document.getElementById('reportPlazaSummaryContainer');
+        container.innerHTML = html;
+        container.querySelectorAll('.prev-day-input').forEach(inp => inp.addEventListener('input', updateTodayCollected));
+        updateTodayCollected();
+
+        document.getElementById('reportPlazaSummarySection').style.display = 'block';
+        ['downloadPlazaSummaryBtn', 'downloadPlazaTemplateBtn', 'bulkUploadPlazaBtn', 'generatePictureBtn', 'downloadPictureBtn', 'copyPictureBtn']
+            .forEach(id => { document.getElementById(id).style.display = 'inline-flex'; });
+    }
+
+    // Target and previous day quantities are typed (or bulk uploaded) by the user
+    // and remembered in this browser, keyed by plaza name.
+    const PREV_DAY_KEY = 'plazaPrevDayCollectedQty';
+    const TARGET_KEY = 'plazaTargetQty';
+    const loadJSON = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
+    function loadPrevDayQty() { return loadJSON(PREV_DAY_KEY); }
+    function loadTargetQty() { return loadJSON(TARGET_KEY); }
+
+    const readQtyInput = (cls, i) => {
+        const inp = document.querySelector(`.${cls}[data-idx="${i}"]`);
+        const raw = inp ? inp.value.trim() : '';
+        return raw === '' ? null : (parseInt(raw, 10) || 0);
+    };
+
+    // Returns per-plaza { plaza, target, prev, today } using the current input values
+    function getPlazaSummaryRows() {
+        return plazaSummaryData.plazas.map((plaza, i) => {
+            const prev = readQtyInput('prev-input', i);
+            const target = readQtyInput('target-input', i);
+            const coll = plazaSummaryData.map[plaza].coll;
+            return { plaza, target, prev, today: prev === null ? null : coll - prev };
+        });
+    }
+
+    function updateTodayCollected() {
+        if (!plazaSummaryData) return;
+        const rows = getPlazaSummaryRows();
+        const savedPrev = {}, savedTarget = {};
+        let prevTotal = 0, todayTotal = 0, targetTotal = 0, anyPrev = false, anyTarget = false;
+
+        rows.forEach((r, i) => {
+            if (r.target !== null) { anyTarget = true; savedTarget[r.plaza] = r.target; targetTotal += r.target; }
+            const cell = document.getElementById(`todayColl-${i}`);
+            if (r.prev === null) {
+                cell.textContent = '';
+                cell.className = '';
+            } else {
+                anyPrev = true;
+                savedPrev[r.plaza] = r.prev;
+                prevTotal += r.prev;
+                todayTotal += r.today;
+                cell.textContent = r.today;
+                cell.className = r.today < 0 ? 'today-coll-negative' : 'today-coll-cell';
+            }
+        });
+
+        document.getElementById('targetTotal').textContent = anyTarget ? targetTotal : '';
+        document.getElementById('prevDayTotal').textContent = anyPrev ? prevTotal : '';
+        document.getElementById('todayCollTotal').textContent = anyPrev ? todayTotal : '';
+        localStorage.setItem(PREV_DAY_KEY, JSON.stringify(savedPrev));
+        localStorage.setItem(TARGET_KEY, JSON.stringify(savedTarget));
+    }
+
+    function downloadPlazaSummaryExcel() {
+        if (!plazaSummaryData) { alert('No plaza wise summary available.'); return; }
+        const rows = getPlazaSummaryRows();
+        const wsData = [
+            [`Plaza Wise Collection Summary (${plazaSummaryData.reportMonth})`],
+            ['Area Name : Tangail'],
+            ['SL', 'Plaza Name', 'Ac Qty', 'Collected Ach Qty', 'Not Coll Qty', 'Coll %', 'Target', 'Previous Day Total Collected Qty', 'Today Collected']
+        ];
+        let tAc = 0, tColl = 0, tTarget = 0, tPrev = 0, tToday = 0, anyPrev = false, anyTarget = false;
+        rows.forEach((r, i) => {
+            const p = plazaSummaryData.map[r.plaza];
+            tAc += p.ac; tColl += p.coll;
+            if (r.target !== null) { anyTarget = true; tTarget += r.target; }
+            if (r.prev !== null) { anyPrev = true; tPrev += r.prev; tToday += r.today; }
+            wsData.push([i + 1, r.plaza, p.ac, p.coll, p.ac - p.coll,
+                p.ac > 0 ? ((p.coll / p.ac) * 100).toFixed(2) + '%' : '0.00%',
+                r.target ?? '', r.prev ?? '', r.today ?? '']);
+        });
+        wsData.push(['', 'Total=', tAc, tColl, tAc - tColl,
+            tAc > 0 ? ((tColl / tAc) * 100).toFixed(2) + '%' : '0.00%',
+            anyTarget ? tTarget : '', anyPrev ? tPrev : '', anyPrev ? tToday : '']);
+
+        const ws = XLSX.utils.aoa_to_sheet(wsData);
+        ws['!cols'] = [{ wch: 5 }, { wch: 40 }, { wch: 10 }, { wch: 18 }, { wch: 14 }, { wch: 10 }, { wch: 10 }, { wch: 30 }, { wch: 16 }];
+        ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: 8 } }];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Plaza Wise Summary');
+        XLSX.writeFile(wb, 'Tangail_Plaza_Wise_Collection_Summary.xlsx');
+    }
+
+    // ---------- Bulk upload of Target / Previous Day qty ----------
+
+    function downloadPlazaTemplate() {
+        if (!plazaSummaryData) { alert('Please upload the HireTargetAccounts file first.'); return; }
+        const rows = getPlazaSummaryRows();
+        const wsData = [['Plaza Name', 'Target', 'Previous Day Total Collected Qty']];
+        rows.forEach(r => wsData.push([r.plaza, r.target ?? '', r.prev ?? '']));
+        const ws = XLSX.utils.aoa_to_sheet(wsData);
+        ws['!cols'] = [{ wch: 40 }, { wch: 10 }, { wch: 32 }];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Target and Prev Day');
+        XLSX.writeFile(wb, 'Plaza_Target_PrevDay_Template.xlsx');
+    }
+
+    const normPlaza = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+    function handleBulkPlazaUpload(e) {
+        const file = e.target.files[0];
+        e.target.value = ''; // allow re-uploading the same file
+        if (!file) return;
+        if (!plazaSummaryData) { alert('Please upload the HireTargetAccounts file first.'); return; }
+
+        const reader = new FileReader();
+        reader.onload = evt => {
+            try {
+                const wb = XLSX.read(evt.target.result, { type: 'array' });
+                const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+                const hIdx = rows.findIndex(r => r && r.some(c => /plaza/i.test(String(c || ''))));
+                if (hIdx === -1) { alert("Could not find a 'Plaza Name' column in the uploaded file."); return; }
+                const h = rows[hIdx].map(c => String(c || '').trim().toLowerCase());
+                const plazaC = h.findIndex(c => c.includes('plaza'));
+                const targetC = h.findIndex(c => c.includes('target'));
+                const prevC = h.findIndex(c => c.includes('prev'));
+                if (targetC === -1 && prevC === -1) { alert("Could not find a 'Target' or 'Previous Day' column in the uploaded file."); return; }
+
+                const idxByName = {};
+                plazaSummaryData.plazas.forEach((p, i) => { idxByName[normPlaza(p)] = i; });
+
+                let matched = 0;
+                const unmatched = [];
+                rows.slice(hIdx + 1).forEach(r => {
+                    if (!r || !r[plazaC]) return;
+                    const i = idxByName[normPlaza(r[plazaC])];
+                    if (i === undefined) { unmatched.push(r[plazaC]); return; }
+                    const setVal = (cls, col) => {
+                        if (col === -1) return;
+                        const v = r[col];
+                        if (v === undefined || v === null || String(v).trim() === '') return;
+                        document.querySelector(`.${cls}[data-idx="${i}"]`).value = parseInt(String(v).replace(/,/g, ''), 10) || 0;
+                    };
+                    setVal('target-input', targetC);
+                    setVal('prev-input', prevC);
+                    matched++;
+                });
+                updateTodayCollected();
+                alert(`Updated ${matched} plaza(s).` + (unmatched.length ? `\n\nNot matched (check the plaza name):\n- ${unmatched.join('\n- ')}` : ''));
+            } catch (err) {
+                alert('Error reading file: ' + err.message);
+            }
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    // ---------- Card Collection Update picture ----------
+
+    let cardPictureTime = '';
+
+    const RED_ACH_BELOW = 10; // picture rows with Ach below this are red
+
+    async function generateCardPicture() {
+        if (!plazaSummaryData) { alert('Please upload the HireTargetAccounts file first.'); return; }
+        const rows = getPlazaSummaryRows();
+        const missing = rows.filter(r => r.target === null || r.prev === null).map(r => r.plaza);
+        if (missing.length && !confirm(`Target or Previous Day qty is missing for ${missing.length} plaza(s):\n- ${missing.join('\n- ')}\n\nMissing values will be treated as 0. Continue?`)) return;
+
+        cardPictureTime = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+        try {
+            await Promise.all([
+                document.fonts.load('700 36px "Noto Sans Bengali"', 'কার্ড কলেকশন আপডেট'),
+                document.fonts.load('700 28px Roboto'),
+                document.fonts.load('500 28px Roboto')
+            ]);
+        } catch { /* fall back to system fonts */ }
+
+        drawCardPicture();
+        const section = document.getElementById('cardPictureSection');
+        section.style.display = 'block';
+        section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function drawCardPicture() {
+        const data = getPlazaSummaryRows().map(r => {
+            const target = r.target ?? 0;
+            const ach = plazaSummaryData.map[r.plaza].coll - (r.prev ?? 0);
+            return { plaza: r.plaza, target, ach, notAch: Math.max(0, target - ach), pct: target > 0 ? (ach / target) * 100 : 0 };
+        });
+        const tTarget = data.reduce((s, d) => s + d.target, 0);
+        const tAch = data.reduce((s, d) => s + d.ach, 0);
+
+        const W = 1280, HEADER_H = 90, COLHEAD_H = 72, ROW_H = 70, LINE_H = 34, TOTAL_H = 78;
+        const cols = [ // [left, right]
+            [0, 528], [528, 723], [723, 918], [918, 1113], [1113, W]
+        ];
+        const cx = c => (cols[c][0] + cols[c][1]) / 2;
+        const NUM_FONT = '700 28px Roboto, "Segoe UI", Arial, sans-serif';
+        const C = {
+            header: '#f5c518', badge: '#e53935', colHead: '#234e52', row: '#255053', rowRed: '#c62f2f',
+            grid: '#1b3c3f', rowLine: 'rgba(255,255,255,0.07)', total: '#1e3461',
+            white: '#ffffff', green: '#3ddc63', yellow: '#ffd60a', pink: '#ff8a80'
+        };
+
+        const canvas = document.getElementById('cardPictureCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Measure plaza name wrapping to size rows
+        ctx.font = NUM_FONT;
+        const wrap = text => {
+            const words = String(text).split(' ');
+            const lines = [];
+            let line = '';
+            words.forEach(w => {
+                const test = line ? line + ' ' + w : w;
+                if (ctx.measureText(test).width > 470 && line) { lines.push(line); line = w; }
+                else line = test;
+            });
+            if (line) lines.push(line);
+            return lines;
+        };
+        const layout = data.map(d => {
+            const lines = wrap(d.plaza);
+            return { ...d, lines, h: Math.max(ROW_H, lines.length * LINE_H + 36) };
+        });
+        const H = HEADER_H + COLHEAD_H + layout.reduce((s, r) => s + r.h, 0) + TOTAL_H;
+        canvas.width = W;
+        canvas.height = H;
+        ctx.textBaseline = 'middle';
+
+        // Yellow title bar with Bengali title and red time badge
+        ctx.fillStyle = C.header;
+        ctx.fillRect(0, 0, W, HEADER_H);
+        ctx.fillStyle = '#1a1a1a';
+        ctx.font = '700 36px "Noto Sans Bengali", "Nirmala UI", "Vrinda", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('কার্ড কলেকশন আপডেট', 30, HEADER_H / 2 - 2);
+        const bx = 1066, by = 20, bw = 182, bh = 50;
+        ctx.fillStyle = C.badge;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, bh, 8);
+        ctx.fill();
+        ctx.fillStyle = C.white;
+        ctx.font = '700 28px Roboto, "Segoe UI", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(cardPictureTime, bx + bw / 2, by + bh / 2 + 1);
+
+        // Column header
+        let y = HEADER_H;
+        ctx.fillStyle = C.colHead;
+        ctx.fillRect(0, y, W, COLHEAD_H);
+        ctx.fillStyle = C.white;
+        ctx.font = '500 27px Roboto, "Segoe UI", Arial, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('Plaza Name', 24, y + COLHEAD_H / 2);
+        ctx.textAlign = 'center';
+        ['Target', 'Ach', 'Not Ach', 'Coll%'].forEach((t, i) => ctx.fillText(t, cx(i + 1), y + COLHEAD_H / 2));
+        y += COLHEAD_H;
+
+        // Plaza rows
+        layout.forEach(r => {
+            const red = r.ach < RED_ACH_BELOW;
+            ctx.fillStyle = red ? C.rowRed : C.row;
+            ctx.fillRect(0, y, W, r.h);
+            ctx.fillStyle = C.rowLine;
+            ctx.fillRect(0, y, W, 1);
+            ctx.fillStyle = C.grid;
+            [528, 723, 918].forEach(x => ctx.fillRect(x, y, 2, r.h));
+
+            const mid = y + r.h / 2;
+            ctx.font = NUM_FONT;
+            ctx.fillStyle = C.white;
+            ctx.textAlign = 'center';
+            r.lines.forEach((ln, li) => ctx.fillText(ln, cx(0), mid + (li - (r.lines.length - 1) / 2) * LINE_H));
+            ctx.fillText(String(r.target), cx(1), mid);
+            ctx.fillText(String(r.ach), cx(2), mid);
+            ctx.fillStyle = r.notAch === 0 ? C.green : C.yellow;
+            ctx.fillText(String(r.notAch), cx(3), mid);
+            ctx.fillStyle = r.pct >= 100 ? C.green : (r.pct >= 50 ? C.yellow : C.pink);
+            ctx.fillText(r.pct.toFixed(1) + '%', cx(4), mid);
+
+            y += r.h;
+        });
+
+        // Total row
+        ctx.fillStyle = C.total;
+        ctx.fillRect(0, y, W, TOTAL_H);
+        ctx.fillStyle = C.grid;
+        [528, 723, 918].forEach(x => ctx.fillRect(x, y, 2, TOTAL_H));
+        const tm = y + TOTAL_H / 2;
+        ctx.fillStyle = C.white;
+        ctx.font = NUM_FONT;
+        ctx.textAlign = 'center';
+        ctx.fillText('Total', cx(0), tm);
+        ctx.fillText(String(tTarget), cx(1), tm);
+        ctx.fillText(String(tAch), cx(2), tm);
+        ctx.fillText(String(Math.max(0, tTarget - tAch)), cx(3), tm);
+        ctx.font = '700 34px Roboto, "Segoe UI", Arial, sans-serif';
+        ctx.fillText((tTarget > 0 ? (tAch / tTarget) * 100 : 0).toFixed(1) + '%', cx(4), tm);
+    }
+
+    function downloadCardPicture() {
+        const canvas = document.getElementById('cardPictureCanvas');
+        const a = document.createElement('a');
+        a.download = `Card_Collection_Update_${cardPictureTime.replace(/[: ]/g, '')}.png`;
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+    }
+
+    // ---------- Plaza Wise Overdue (Opening vs Closing) ----------
+
+    const toAmount = v => parseFloat(String(v == null ? '' : v).replace(/,/g, '')) || 0;
+    const fmtAmount = n => Math.round(n).toLocaleString('en-US');
+
+    function processOverdueReport(tangailRows, plazaCol, openCol, closeCol, reportMonth) {
+        const map = {};
+        tangailRows.forEach(row => {
+            const plaza = row[plazaCol];
+            if (!plaza) return;
+            if (!map[plaza]) map[plaza] = { open: 0, close: 0 };
+            map[plaza].open += toAmount(row[openCol]);
+            map[plaza].close += toAmount(row[closeCol]);
+        });
+        const plazas = Object.keys(map).sort();
+        if (plazas.length === 0) return;
+        overdueData = { reportMonth, plazas, map };
+
+        let html = `<table>
+            <tr><td colspan="5" class="title-header">Plaza Wise Overdue - Opening vs Closing (${reportMonth})</td></tr>
+            <tr><td colspan="5" class="area-header">Area Name : Tangail</td></tr>
+            <tr class="sub-header">
+                <td>SL</td><td>Plaza Name</td>
+                <td>Opening Information Overdue</td><td>Closing Information Overdue</td><td>Increase / Decrease</td>
+            </tr>`;
+
+        let tOpen = 0, tClose = 0;
+        plazas.forEach((plaza, i) => {
+            const p = map[plaza];
+            const diff = p.close - p.open;
+            tOpen += p.open; tClose += p.close;
+            html += `<tr>
+                <td class="sl-cell">${i + 1}</td>
+                <td class="plaza-cell">${plaza}</td>
+                <td>${fmtAmount(p.open)}</td>
+                <td>${fmtAmount(p.close)}</td>
+                <td class="${diff > 0 ? 'overdue-up' : diff < 0 ? 'overdue-down' : ''}">${diff > 0 ? '+' : ''}${fmtAmount(diff)}</td>
+            </tr>`;
+        });
+
+        const tDiff = tClose - tOpen;
+        html += `<tr class="total-row">
+            <td colspan="2" style="text-align:right">Total=</td>
+            <td>${fmtAmount(tOpen)}</td><td>${fmtAmount(tClose)}</td>
+            <td>${tDiff > 0 ? '+' : ''}${fmtAmount(tDiff)}</td>
+        </tr></table>`;
+
+        document.getElementById('reportOverdueContainer').innerHTML = html;
+        document.getElementById('reportOverdueSection').style.display = 'block';
+        document.getElementById('downloadOverdueBtn').style.display = 'inline-flex';
+    }
+
+    function downloadOverdueExcel() {
+        if (!overdueData) { alert('No overdue data available.'); return; }
+        const wsData = [
+            [`Plaza Wise Overdue - Opening vs Closing (${overdueData.reportMonth})`],
+            ['Area Name : Tangail'],
+            ['SL', 'Plaza Name', 'Opening Information Overdue', 'Closing Information Overdue', 'Increase / Decrease']
+        ];
+        let tOpen = 0, tClose = 0;
+        overdueData.plazas.forEach((plaza, i) => {
+            const p = overdueData.map[plaza];
+            tOpen += p.open; tClose += p.close;
+            wsData.push([i + 1, plaza, Math.round(p.open), Math.round(p.close), Math.round(p.close - p.open)]);
+        });
+        wsData.push(['', 'Total=', Math.round(tOpen), Math.round(tClose), Math.round(tClose - tOpen)]);
+
+        const ws = XLSX.utils.aoa_to_sheet(wsData);
+        // Thousands separators on amount cells
+        const range = XLSX.utils.decode_range(ws['!ref']);
+        for (let R = 3; R <= range.e.r; R++) {
+            for (let C = 2; C <= 4; C++) {
+                const cell = ws[XLSX.utils.encode_cell({ r: R, c: C })];
+                if (cell && cell.t === 'n') cell.z = '#,##0';
+            }
+        }
+        ws['!cols'] = [{ wch: 5 }, { wch: 40 }, { wch: 28 }, { wch: 28 }, { wch: 20 }];
+        ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 4 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: 4 } }];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Plaza Wise Overdue');
+        XLSX.writeFile(wb, 'Tangail_Plaza_Wise_Overdue.xlsx');
+    }
+
+    function copyCardPicture() {
+        const canvas = document.getElementById('cardPictureCanvas');
+        if (!navigator.clipboard || !window.ClipboardItem) { alert('Copy is not supported in this browser. Please use Download Picture.'); return; }
+        canvas.toBlob(blob => {
+            navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+                .then(() => alert('Picture copied. You can paste it into WhatsApp / Messenger.'))
+                .catch(err => alert('Could not copy picture: ' + err.message));
+        }, 'image/png');
     }
 </script>
 
