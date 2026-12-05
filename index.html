@@ -443,6 +443,33 @@
             box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
         }
 
+        .paste-panel {
+            margin: 12px 0 16px;
+            padding: 14px;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            background: #f8fafc;
+            font-size: 14px;
+        }
+
+        .paste-panel textarea {
+            display: block;
+            width: 100%;
+            margin: 8px 0 10px;
+            padding: 8px;
+            font-family: Consolas, monospace;
+            font-size: 13px;
+            border: 1px solid #94a3b8;
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+
+        .paste-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
         .picture-hint {
             text-align: center;
             color: #64748b;
@@ -903,6 +930,17 @@
             <button id="bulkUploadPlazaBtn" class="btn btn-download-detail">Bulk Upload Target / Prev Day</button>
             <input type="file" id="bulkPlazaFileInput" accept=".xls,.xlsx,.csv" style="display:none" />
             <button id="generatePictureBtn" class="btn btn-download">Generate Picture</button>
+            <button id="savePrevDayBtn" class="btn btn-download-detail">Save Collected Qty as Previous Day</button>
+            <button id="pasteTargetBtn" class="btn btn-download-detail">Paste Target</button>
+        </div>
+        <p class="picture-hint" id="prevDaySavedInfo"></p>
+        <div id="pasteTargetPanel" class="paste-panel" style="display:none">
+            <label for="pasteTargetText"><b>Paste Plaza Name and Target</b> (one plaza per line, copied from Excel or typed like <code>Walton Plaza-Ghatail 14</code>)</label>
+            <textarea id="pasteTargetText" rows="8" placeholder="Walton Plaza-Adalot Road, Tangail&#9;16&#10;Walton Plaza-Bashtoil, Mirzapur&#9;12&#10;Walton Plaza-Ghatail&#9;14"></textarea>
+            <div class="paste-actions">
+                <button id="applyPasteTargetBtn" class="btn btn-download">Apply Target</button>
+                <button id="cancelPasteTargetBtn" class="btn btn-download-detail">Close</button>
+            </div>
         </div>
         <div id="reportPlazaSummaryContainer">
             <!-- Plaza Wise Summary will be injected here -->
@@ -965,6 +1003,16 @@
     document.getElementById('bulkUploadPlazaBtn').addEventListener('click', () => document.getElementById('bulkPlazaFileInput').click());
     document.getElementById('bulkPlazaFileInput').addEventListener('change', handleBulkPlazaUpload);
     document.getElementById('generatePictureBtn').addEventListener('click', generateCardPicture);
+    document.getElementById('savePrevDayBtn').addEventListener('click', saveCollectedAsPrevDay);
+    document.getElementById('pasteTargetBtn').addEventListener('click', () => {
+        const panel = document.getElementById('pasteTargetPanel');
+        panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        if (panel.style.display === 'block') document.getElementById('pasteTargetText').focus();
+    });
+    document.getElementById('cancelPasteTargetBtn').addEventListener('click', () => {
+        document.getElementById('pasteTargetPanel').style.display = 'none';
+    });
+    document.getElementById('applyPasteTargetBtn').addEventListener('click', applyPastedTarget);
     document.getElementById('downloadPictureBtn').addEventListener('click', downloadCardPicture);
     document.getElementById('copyPictureBtn').addEventListener('click', copyCardPicture);
     document.getElementById('downloadOverdueBtn').addEventListener('click', downloadOverdueExcel);
@@ -1997,8 +2045,33 @@
         updateTodayCollected();
 
         document.getElementById('reportPlazaSummarySection').style.display = 'block';
-        ['downloadPlazaSummaryBtn', 'downloadPlazaTemplateBtn', 'bulkUploadPlazaBtn', 'generatePictureBtn', 'downloadPictureBtn', 'copyPictureBtn']
+        ['downloadPlazaSummaryBtn', 'downloadPlazaTemplateBtn', 'bulkUploadPlazaBtn', 'generatePictureBtn', 'savePrevDayBtn', 'pasteTargetBtn', 'applyPasteTargetBtn', 'cancelPasteTargetBtn', 'downloadPictureBtn', 'copyPictureBtn']
             .forEach(id => { document.getElementById(id).style.display = 'inline-flex'; });
+        showPrevDaySavedInfo();
+    }
+
+    // One click: store each plaza's current Collected Ach Qty as the Previous Day qty,
+    // so the next upload shows only what was collected after this file.
+    const PREV_DAY_SAVED_AT_KEY = 'plazaPrevDaySavedAt';
+
+    function saveCollectedAsPrevDay() {
+        if (!plazaSummaryData) { alert('Please upload the HireTargetAccounts file first.'); return; }
+        const total = plazaSummaryData.plazas.reduce((s, p) => s + plazaSummaryData.map[p].coll, 0);
+        if (!confirm(`Save the current Collected Ach Qty of all ${plazaSummaryData.plazas.length} plazas (total ${total}) as Previous Day Total Collected Qty?\n\nToday Collected will become 0 until you upload a newer file.`)) return;
+
+        plazaSummaryData.plazas.forEach((plaza, i) => {
+            document.querySelector(`.prev-input[data-idx="${i}"]`).value = plazaSummaryData.map[plaza].coll;
+        });
+        updateTodayCollected(); // also saves to the browser
+        localStorage.setItem(PREV_DAY_SAVED_AT_KEY, new Date().toISOString());
+        showPrevDaySavedInfo();
+    }
+
+    function showPrevDaySavedInfo() {
+        const at = localStorage.getItem(PREV_DAY_SAVED_AT_KEY);
+        document.getElementById('prevDaySavedInfo').textContent = at
+            ? 'Previous Day qty last saved: ' + new Date(at).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })
+            : '';
     }
 
     // Target and previous day quantities are typed (or bulk uploaded) by the user
@@ -2099,6 +2172,66 @@
     }
 
     const normPlaza = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+    // Find the summary row index for a plaza name typed/pasted by the user.
+    // Exact match (ignoring case, spaces and punctuation) first, then a unique partial match
+    // so short names like "Ghatail" or "Pakutia" also work.
+    function findPlazaIndex(name) {
+        const key = normPlaza(name);
+        if (!key) return -1;
+        const keys = plazaSummaryData.plazas.map(normPlaza);
+        let i = keys.indexOf(key);
+        if (i !== -1) return i;
+        const stripped = key.replace(/^waltonplaza/, '');
+        i = keys.findIndex(k => k.replace(/^waltonplaza/, '') === stripped);
+        if (i !== -1) return i;
+        const hits = keys.map((k, idx) => (k.includes(stripped) ? idx : -1)).filter(idx => idx !== -1);
+        if (hits.length === 1) return hits[0];
+        // Several plazas contain it (e.g. "Ghatail" is in "Pakutia, Ghatail"): prefer the one whose name starts with it
+        const starts = hits.filter(idx => keys[idx].replace(/^waltonplaza/, '').startsWith(stripped));
+        return starts.length === 1 ? starts[0] : -1;
+    }
+
+    function applyPastedTarget() {
+        if (!plazaSummaryData) { alert('Please upload the HireTargetAccounts file first.'); return; }
+        const lines = document.getElementById('pasteTargetText').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if (!lines.length) { alert('Please paste Plaza Name and Target first.'); return; }
+
+        let updated = 0;
+        const problems = [];
+        lines.forEach(line => {
+            let name, qty;
+            const cells = line.split('\t').map(c => c.trim()).filter(c => c !== '');
+            if (cells.length >= 2) {
+                // Copied from Excel: name in the first cell, target in the last cell
+                name = cells[0];
+                qty = cells[cells.length - 1];
+            } else {
+                // Typed: "Plaza Name 16" or "Plaza Name, 16" or "Plaza Name = 16"
+                const m = line.match(/^(.*?)[\s,:=\-]+([\d,]+)$/);
+                if (!m) { problems.push(`${line}  (no target number found)`); return; }
+                name = m[1];
+                qty = m[2];
+            }
+            const n = parseInt(String(qty).replace(/,/g, ''), 10);
+            if (isNaN(n)) {
+                // Header lines like "Plaza Name  Target" are skipped quietly
+                if (!/plaza/i.test(name) || !/target/i.test(qty)) problems.push(`${line}  (target is not a number)`);
+                return;
+            }
+            const i = findPlazaIndex(name);
+            if (i === -1) { problems.push(`${line}  (plaza not found)`); return; }
+            document.querySelector(`.target-input[data-idx="${i}"]`).value = n;
+            updated++;
+        });
+
+        updateTodayCollected(); // also saves to the browser
+        alert(`Target updated for ${updated} plaza(s).` + (problems.length ? `\n\nNot applied:\n- ${problems.join('\n- ')}` : ''));
+        if (!problems.length) {
+            document.getElementById('pasteTargetText').value = '';
+            document.getElementById('pasteTargetPanel').style.display = 'none';
+        }
+    }
 
     function handleBulkPlazaUpload(e) {
         const file = e.target.files[0];
